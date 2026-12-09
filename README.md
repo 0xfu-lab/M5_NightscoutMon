@@ -228,3 +228,10 @@ If you find my project useful, I will appreciate if you donate me few bucks for 
 https://paypal.me/8bity
 
 I also collect and repair vintage [8-bit computers](http://www.8bity.cz/), so if you have some really old computer, I could give it a new home and care :smile:. Thank you!
+
+### Tests and CI (this fork)
+
+The Home Assistant reader, the Minimed style page, the configuration and the web pages have host tests in `test/` (see
+[test/README.md](test/README.md), `make -C test test`). `.gitlab-ci.yml` runs them with strict warnings for the new sources and
+a rendering of the Minimed page as artifact; the PlatformIO firmware build (`platformio.ini`) is a manual job and has not been
+tried yet.
