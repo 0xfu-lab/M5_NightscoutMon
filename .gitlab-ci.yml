@@ -1,0 +1,84 @@
+# GitLab CI for the M5Stack Nightscout monitor.
+#
+#   check     strict compiler warnings for the new sources (HAClient.cpp, UIMinimed.cpp)
+#   test      host tests under AddressSanitizer and UBSan: Home Assistant reader, Minimed page,
+#             configuration, web pages (see test/README.md)
+#   preview   the Minimed page rendered as PNG files, to look at in a merge request
+#   firmware  PlatformIO build of the real firmware, started by hand (see the note at the job)
+#
+# The jobs need a Docker runner. They install g++, make, git and Pillow with apt when these are not in the
+# image yet. On a runner without internet access set the CI/CD variables BUILD_IMAGE (an image that already
+# has g++, make, git, python3 and Pillow) and ARDUINOJSON_REPO (a mirror of github.com/bblanchon/ArduinoJson).
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never                       # one pipeline per push, not also one for the merge request
+    - if: $CI_COMMIT_BRANCH
+
+stages:
+  - check
+  - test
+  - preview
+  - firmware
+
+variables:
+  BUILD_IMAGE: "ubuntu:24.04"
+  ARDUINOJSON_REPO: "https://github.com/bblanchon/ArduinoJson"
+  DEBIAN_FRONTEND: "noninteractive"
+
+default:
+  image: $BUILD_IMAGE
+  interruptible: true
+  before_script:
+    - command -v g++ >/dev/null && command -v make >/dev/null && command -v git >/dev/null && command -v python3 >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends g++ make git ca-certificates python3)
+    - make -C test deps ARDUINOJSON_REPO="$ARDUINOJSON_REPO"
+
+lint:
+  stage: check
+  script:
+    - make -C test lint
+
+host-tests:
+  stage: test
+  script:
+    - make -C test test
+
+display-preview:
+  stage: preview
+  before_script:
+    - command -v g++ >/dev/null && command -v make >/dev/null && command -v git >/dev/null && python3 -c "import PIL" 2>/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends g++ make git ca-certificates python3 python3-pil)
+    - make -C test deps ARDUINOJSON_REPO="$ARDUINOJSON_REPO"
+  script:
+    - make -C test preview
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - test/build/*.png
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Builds the firmware for the M5Stack Basic/Gray/Fire (core1) and the Core2 (core2). NOT TRIED YET: it needs the
+# PlatformIO registry, which could not be reached while this was written, so platformio.ini and this job are
+# untested. Start it by hand in the pipeline; a failure does not fail the pipeline.
+firmware-build:
+  stage: firmware
+  image: python:3.12-slim
+  variables:
+    PLATFORMIO_CORE_DIR: "$CI_PROJECT_DIR/.platformio"
+  cache:
+    key: platformio
+    paths:
+      - .platformio
+  before_script:
+    - pip install --quiet platformio
+  script:
+    - pio run -e core1 -e core2
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - .pio/build/*/firmware.bin
+  when: manual
+  allow_failure: true

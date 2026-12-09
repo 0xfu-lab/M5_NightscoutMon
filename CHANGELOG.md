@@ -5,6 +5,10 @@
 
 ### Home Assistant data source and Minimed style page (unreleased)
 
+* Host tests in `test/` (`make -C test test`, under AddressSanitizer and UBSan) for the Home Assistant reader, the Minimed page, the
+  configuration and the web pages, and a `.gitlab-ci.yml` that runs them. `platformio.ini` builds the firmware for the Core1 and the
+  Core2 (not tried yet).
+
 * New data source `data_source = homeassistant`: reads glucose, trend, delta, active insulin, pump battery, reservoir, sensor age
   and time in range from the Home Assistant [Carelink integration](https://github.com/yo-han/Home-Assistant-Carelink) with
   a single request to the Home Assistant template API. Configure `ha_host`, `ha_port` and `ha_token` in M5NS.INI.
